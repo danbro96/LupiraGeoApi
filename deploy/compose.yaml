@@ -1,5 +1,5 @@
 # Sample Compose definition for lupira-geo-api.
-# Single .NET 10 service: gazetteer + geocoding + saved places, over its OWN Postgres database
+# Single .NET 11 service: gazetteer + geocoding + saved places, over its OWN Postgres database
 # (Marten `geo_user` schema + EF Core/PostGIS `geo` schema).
 #
 # NOTE: the default hostnames, network names, image, and port below are the author's own and are SAMPLES.

@@ -5,7 +5,7 @@ containment tree), **geocoding** (forward + reverse via a self-hosted Nominatim)
 Other services reference a place by id and resolve free-text locations through `POST /places/resolve`. Built to grow
 into a Google-Maps-style capability — spatial storage (PostGIS) is first-class.
 
-.NET 10 · Marten (`geo_user` schema) + EF Core/PostGIS (`geo` schema) in one Postgres database · Authentik OIDC ·
+.NET 11 · Marten (`geo_user` schema) + EF Core/PostGIS (`geo` schema) in one Postgres database · Authentik OIDC ·
 MCP (LAN-only). See [docs/architecture.md](docs/architecture.md).
 
 ## Surface
