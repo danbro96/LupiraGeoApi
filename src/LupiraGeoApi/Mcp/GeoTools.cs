@@ -9,6 +9,7 @@ using LupiraGeoApi.Core.Dtos.Geocoding;
 using LupiraGeoApi.Core.Dtos.Places;
 using LupiraGeoApi.Core.Dtos.SavedPlaces;
 using LupiraGeoApi.Core.Mappers;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
 namespace LupiraGeoApi.Mcp;
@@ -19,7 +20,7 @@ namespace LupiraGeoApi.Mcp;
 [McpServerToolType]
 public sealed class GeoTools(CurrentUser user, PlaceQueryService places, GeocodingService geocoder, ReverseGeocodeService reverse, PlaceMergeService merges, SavedPlaceService saved, PlaceOrphanService orphans, PlaceDuplicateService duplicates, PlaceAreaSweepService areas)
 {
-    [McpServerTool(Name = "search_places")]
+    [McpServerTool(Name = "search_places", UseStructuredContent = true)]
     [Description("Search the gazetteer by text and/or proximity; returns matching places with coordinates.")]
     public async Task<List<PlaceDto>> SearchPlaces(
         [Description("Free-text query (place name).")] string? q = null,
@@ -30,7 +31,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         CancellationToken ct = default) =>
         (await places.SearchAsync(q, null, null, null, null, null, null, nearLat, nearLon, radiusM, null, limit ?? 20, ct)).Require();
 
-    [McpServerTool(Name = "suggest_places")]
+    [McpServerTool(Name = "suggest_places", UseStructuredContent = true)]
     [Description("Typeahead: ranked suggestions over gazetteer places (names + aliases) and seeded localities. Prefix matches rank first, then trigram similarity. q must be at least 2 characters; Locality suggestions are admin-area ids, not place ids.")]
     public async Task<List<PlaceSuggestionDto>> SuggestPlaces(
         [Description("Partial name being typed.")] string q,
@@ -38,18 +39,19 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         CancellationToken ct = default) =>
         (await places.SuggestAsync(q, limit, ct)).Require();
 
-    [McpServerTool(Name = "get_place")]
+    [McpServerTool(Name = "get_place", UseStructuredContent = true)]
     [Description("Fetch a single place by id, with its containment chain.")]
     public async Task<PlaceDto> GetPlace([Description("Place id.")] Guid id, CancellationToken ct = default) =>
         (await places.GetAsync(id, ct)).Require();
 
-    [McpServerTool(Name = "reverse_geocode")]
+    [McpServerTool(Name = "reverse_geocode", UseStructuredContent = true)]
     [Description("Resolve a coordinate to a coarse place label + structured address. placeId/placeName name the nearest verified gazetteer place within 50 m, when there is one; displayName stays the geocoder's address.")]
-    public async Task<GeocodeResultDto?> ReverseGeocode(
+    public async Task<GeocodeResultDto> ReverseGeocode(
         [Description("Latitude.")] double lat, [Description("Longitude.")] double lon, CancellationToken ct = default) =>
-        (await reverse.ReverseAsync(lat, lon, ct: ct))?.ToDto();
+        (await reverse.ReverseAsync(lat, lon, ct: ct))?.ToDto()
+            ?? throw new McpException("No address found at that coordinate. A geocoder outage looks the same; retry before treating it as unknown.");
 
-    [McpServerTool(Name = "forward_geocode")]
+    [McpServerTool(Name = "forward_geocode", UseStructuredContent = true)]
     [Description("Resolve free text (address/place) to candidate coordinates + structured address. Does NOT persist a place. Returns an empty list on both a genuine no-hit and a transient geocoder outage; retry an empty result before treating it as 'not found'.")]
     public async Task<List<GeocodeResultDto>> ForwardGeocode(
         [Description("Text to geocode (e.g. a street address).")] string q,
@@ -57,7 +59,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         CancellationToken ct = default) =>
         (await geocoder.ForwardAsync(q, limit ?? 5, ct: ct)).Hits.Select(h => h.ToDto()).ToList();
 
-    [McpServerTool(Name = "list_saved_places")]
+    [McpServerTool(Name = "list_saved_places", UseStructuredContent = true)]
     [Description("List the caller's saved places / personal labels.")]
     public async Task<List<SavedPlaceDto>> ListSavedPlaces(CancellationToken ct = default)
     {
@@ -65,7 +67,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await saved.ListAsync(u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "resolve_place")]
+    [McpServerTool(Name = "resolve_place", UseStructuredContent = true)]
     [Description("Resolve free text to a gazetteer place id — matches an existing entry, else forward-geocodes and creates one, else provisionally creates an unverified place with no coordinates. Use for shared POIs (schools, workplaces, parks). The 'resolution' field says which happened (Matched/Geocoded/Provisional/GeocodeUnavailable); GeocodeUnavailable means the geocoder was unreachable and NOTHING was created (placeId null) — retry it, don't treat it as not-found. Heal a Provisional stub later with regeocode_place.")]
     public async Task<ResolvePlaceResponse> ResolvePlace(
         [Description("Free-text place/address to resolve.")] string text, CancellationToken ct = default)
@@ -74,7 +76,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.ResolveAsync(text, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "resolve_places")]
+    [McpServerTool(Name = "resolve_places", UseStructuredContent = true)]
     [Description("Bulk resolve (max 50 texts) for imports; responses align index-for-index with the input. Aborts only on invalid input (blank text); a per-item geocoder outage comes back as resolution=GeocodeUnavailable (placeId null) so the batch still completes — re-run just those items, spaced out.")]
     public async Task<List<ResolvePlaceResponse>> ResolvePlaces(
         [Description("Texts to resolve (max 50).")] List<string> texts, CancellationToken ct = default)
@@ -83,7 +85,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.ResolveBatchAsync(texts, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "create_place")]
+    [McpServerTool(Name = "create_place", UseStructuredContent = true)]
     [Description("Create a gazetteer place directly with a known name/category and optional coordinates. Prefer when you already know the semantics (e.g. a school); use resolve_place when you only have free text.")]
     public async Task<PlaceDto> CreatePlace(
         [Description("Canonical place name.")] string name,
@@ -109,7 +111,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
             }, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "update_place")]
+    [McpServerTool(Name = "update_place", UseStructuredContent = true)]
     [Description("Curate a place: rename, recategorize, reclassify its kind, verify, or correct its location by hand. Omitted fields are left unchanged. latitude+longitude (both together) move the point — use to fix a wrong geocode; pass withinAreaId to re-anchor its containment to match. To auto-heal a coordinate-less place from its address, prefer regeocode_place.")]
     public async Task<PlaceDto> UpdatePlace(
         [Description("Place id.")] Guid id,
@@ -137,7 +139,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         }, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "list_unlocated")]
+    [McpServerTool(Name = "list_unlocated", UseStructuredContent = true)]
     [Description("Places without coordinates (unhealed provisional stubs and hand-created entries) — the healing worklist. Optionally filter by source (User/Geocoded/Imported) and verified.")]
     public async Task<List<PlaceDto>> ListUnlocated(
         [Description("Filter by provenance (optional).")] PlaceSource? source = null,
@@ -146,7 +148,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         CancellationToken ct = default) =>
         (await places.SearchAsync(null, null, null, null, false, source, verified, null, null, null, null, limit, ct)).Require();
 
-    [McpServerTool(Name = "list_duplicate_candidates")]
+    [McpServerTool(Name = "list_duplicate_candidates", UseStructuredContent = true)]
     [Description("Duplicate candidates for a curation pass: places sharing a match key (reason=SameName), plus co-located places with similar names (reason=CoLocated). Read-only — review each cluster and merge_places the losers into the best survivor (the one with coordinates). Loosen with radiusM/minSimilarity to catch pairs whose labels differ more.")]
     public async Task<List<DuplicateClusterDto>> ListDuplicateCandidates(
         [Description("Co-location radius in metres (default 25, max 500).")] double? radiusM = null,
@@ -155,12 +157,12 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         CancellationToken ct = default) =>
         (await duplicates.FindAsync(radiusM, minSimilarity, limit, ct)).Require();
 
-    [McpServerTool(Name = "list_orphans")]
+    [McpServerTool(Name = "list_orphans", UseStructuredContent = true)]
     [Description("Live places nothing references — cross-checked against contact addresses, calendar items (live + soft-deleted counted separately), and saved places. Prunable=false means only soft-deleted calendar items still reference it. Fails when a reference source is unreachable rather than declaring orphans on partial data.")]
     public async Task<List<OrphanCandidateDto>> ListOrphans(CancellationToken ct = default) =>
         (await orphans.FindOrphansAsync(ct)).Require();
 
-    [McpServerTool(Name = "prune_places")]
+    [McpServerTool(Name = "prune_places", UseStructuredContent = true)]
     [Description("SOFT-DELETE orphan places (max 100). References are re-checked per id at prune time; anything still referenced (or referenced only by soft-deleted calendar items) is skipped with status Referenced. Not reversible via the API — confirm the ids with list_orphans first.")]
     public async Task<List<PrunePlaceResultDto>> PrunePlaces(
         [Description("Place ids to prune (from list_orphans).")] List<Guid> placeIds, CancellationToken ct = default)
@@ -169,7 +171,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await orphans.PruneAsync(placeIds, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "classify_area_places")]
+    [McpServerTool(Name = "classify_area_places", UseStructuredContent = true)]
     [Description("Find uncategorized geocoded places whose cached geocode matched a whole settlement or administrative area (city, municipality, region, country) and reclassify them from Poi to Area. Dry run by default — review the list, then call again with apply=true. Reads the geocode cache only (no geocoder calls).")]
     public async Task<List<AreaReclassificationDto>> ClassifyAreaPlaces(
         [Description("Apply the reclassification (default false: report only).")] bool apply = false, CancellationToken ct = default)
@@ -178,12 +180,12 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await areas.SweepAsync(apply, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "get_place_history")]
+    [McpServerTool(Name = "get_place_history", UseStructuredContent = true)]
     [Description("The append-only curation log for a place, oldest first (created/renamed/verified/merged/regeocoded/deleted, with actor and detail). Readable for tombstoned/merged places too.")]
     public async Task<List<CurationEventDto>> GetPlaceHistory([Description("Place id.")] Guid id, CancellationToken ct = default) =>
         (await places.HistoryAsync(id, ct)).Require();
 
-    [McpServerTool(Name = "regeocode_place")]
+    [McpServerTool(Name = "regeocode_place", UseStructuredContent = true)]
     [Description("Re-run geocoding for an existing place from its address/name and attach the coordinates, containment chain, and OSM id — heals a coordinate-less provisional stub (or refreshes a stale fix). Leaves the place unchanged on a no-hit or a transient geocoder outage.")]
     public async Task<PlaceDto> RegeocodePlace(
         [Description("Place id.")] Guid id,
@@ -194,7 +196,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.RegeocodeAsync(id, u.Id, force, ct)).Require();
     }
 
-    [McpServerTool(Name = "regeocode_places")]
+    [McpServerTool(Name = "regeocode_places", UseStructuredContent = true)]
     [Description("Regeocode up to 50 places in one call — the bulk healing path for the list_unlocated worklist. Each item comes back with a status (Healed/NoHit/Unavailable/Conflict/NotFound); a per-item failure never aborts the rest. Unavailable means the geocoder was unreachable — re-run just those ids.")]
     public async Task<List<RegeocodePlaceResultDto>> RegeocodePlaces(
         [Description("Place ids to regeocode (max 50).")] List<Guid> placeIds,
@@ -205,7 +207,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.RegeocodeBatchAsync(placeIds, u.Id, force, ct)).Require();
     }
 
-    [McpServerTool(Name = "merge_places")]
+    [McpServerTool(Name = "merge_places", UseStructuredContent = true)]
     [Description("Merge a duplicate place into the survivor (intoPlaceId): the duplicate's names become aliases, its saved places move over, and the duplicate id keeps resolving via a tombstone redirect. The survivor's own fields win: the duplicate only fills what the survivor lacks (its coordinates, address, containment and OSM id only when the survivor has no coordinates; other external ids only for schemes the survivor lacks). Use for genuine duplicates — for a WRONG entry with no correct survivor, use delete_place instead.")]
     public async Task<PlaceDto> MergePlaces(
         [Description("The duplicate to merge away.")] Guid sourceId,
@@ -216,7 +218,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await merges.MergeAsync(sourceId, intoPlaceId, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "delete_place")]
+    [McpServerTool(Name = "delete_place", UseStructuredContent = true)]
     [Description("Soft-delete a bad gazetteer entry (e.g. a wrong geocode) with no valid survivor to merge into. Tombstoned: reads 404 and search/resolve exclude it, but the row stays for the audit trail. Idempotent.")]
     public async Task<string> DeletePlace([Description("Place id.")] Guid id, CancellationToken ct = default)
     {
@@ -225,7 +227,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return $"Deleted {id}.";
     }
 
-    [McpServerTool(Name = "add_place_alias")]
+    [McpServerTool(Name = "add_place_alias", UseStructuredContent = true)]
     [Description("Add an alternate name (optional language tag) to a place — a translation, colloquialism, or former name.")]
     public async Task<PlaceDto> AddPlaceAlias(
         [Description("Place id.")] Guid id,
@@ -237,7 +239,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.AddAliasAsync(id, new AddAliasRequest { Name = name, Lang = lang }, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "remove_place_alias")]
+    [McpServerTool(Name = "remove_place_alias", UseStructuredContent = true)]
     [Description("Remove an alternate name from a place — e.g. a wrong alias a merge carried over. Returns the updated place. Not-found if the place has no such alias.")]
     public async Task<PlaceDto> RemovePlaceAlias(
         [Description("Place id.")] Guid id,
@@ -249,7 +251,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.GetAsync(id, ct)).Require();
     }
 
-    [McpServerTool(Name = "add_place_external_id")]
+    [McpServerTool(Name = "add_place_external_id", UseStructuredContent = true)]
     [Description("Attach an external gazetteer id (OSM way/node/relation, Wikidata Q-id, Google place id, GeoNames id) to a place so imports/dedup reconcile against it. Multiple ids per scheme are allowed. 409 if that id already belongs to another place (merge those instead) or is already on this place.")]
     public async Task<PlaceDto> AddPlaceExternalId(
         [Description("Place id.")] Guid id,
@@ -261,7 +263,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.AddExternalIdAsync(id, new AddExternalIdRequest { Scheme = scheme, Value = value }, u.Id, ct)).Require();
     }
 
-    [McpServerTool(Name = "remove_place_external_id")]
+    [McpServerTool(Name = "remove_place_external_id", UseStructuredContent = true)]
     [Description("Detach an external id (scheme+value) from a place — e.g. clear a stale OSM id before attaching the correct one. Returns the updated place. Not-found if the place has no such id.")]
     public async Task<PlaceDto> RemovePlaceExternalId(
         [Description("Place id.")] Guid id,
@@ -274,7 +276,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         return (await places.GetAsync(id, ct)).Require();
     }
 
-    [McpServerTool(Name = "save_place")]
+    [McpServerTool(Name = "save_place", UseStructuredContent = true)]
     [Description("Save a personal label (private, owner-scoped) over a gazetteer place id, or over a raw coordinate. The label ('Home', 'Work') is personal; the address itself is a catalog place — resolve it first and label its id.")]
     public async Task<SavedPlaceDto> SavePlace(
         [Description("Personal label, e.g. 'Home' or 'Mormor & morfar'.")] string label,
@@ -297,7 +299,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         }, ct)).Require();
     }
 
-    [McpServerTool(Name = "update_saved_place")]
+    [McpServerTool(Name = "update_saved_place", UseStructuredContent = true)]
     [Description("Update one of the caller's saved places (owner-scoped): rename, annotate, (un)favorite, or re-point it. Omitted fields are left unchanged. Re-point by passing EITHER placeId (link a gazetteer place; clears any raw coordinate) OR latitude+longitude together (set a raw coordinate; clears any link) — not both. Not-found if the id isn't yours.")]
     public async Task<SavedPlaceDto> UpdateSavedPlace(
         [Description("Saved place id (from list_saved_places).")] Guid id,
@@ -321,7 +323,7 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         }, ct)).Require();
     }
 
-    [McpServerTool(Name = "delete_saved_place")]
+    [McpServerTool(Name = "delete_saved_place", UseStructuredContent = true)]
     [Description("Delete one of the caller's saved places (owner-scoped). Not-found if the id isn't yours.")]
     public async Task<string> DeleteSavedPlace([Description("Saved place id (from list_saved_places).")] Guid id, CancellationToken ct = default)
     {
