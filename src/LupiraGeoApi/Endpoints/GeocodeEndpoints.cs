@@ -13,7 +13,7 @@ public static class GeocodeEndpoints
         group.MapGet("/reverse", (double lat, double lon, ReversePrecision? precision, GeocodeHandler h, CancellationToken ct) =>
                 h.ReverseAsync(lat, lon, precision ?? ReversePrecision.Area, ct))
             .WithName("ReverseGeocode")
-            .WithSummary("Coordinate → label + structured address (cached). precision=Area (default) shares one answer per ~100 m cell; precision=Building per ~11 m cell at building zoom.")
+            .WithSummary("Coordinate → label + structured address (cached). precision=Area (default) shares one answer per ~100 m cell; precision=Building per ~11 m cell at building zoom. placeId/placeName name the nearest verified gazetteer place within 50 m of the exact point (looked up per request, not cached); with no geocoder answer that place alone answers.")
             .Produces<GeocodeResultDto>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/forward", (string? q, string? street, string? postcode, string? locality, string? countryCode,

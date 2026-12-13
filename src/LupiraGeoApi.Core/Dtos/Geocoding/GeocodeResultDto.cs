@@ -15,25 +15,30 @@ public sealed class GeocodeResultDto
     [JsonConverter(typeof(JsonStringEnumConverter<PlaceCategory>))]
     public required PlaceCategory Category { get; set; }
 
-    public string? CountryCode { get; set; }
+    public required string? CountryCode { get; set; }
 
-    public string? Country { get; set; }
+    public required string? Country { get; set; }
 
-    public string? Region { get; set; }
+    public required string? Region { get; set; }
 
-    public string? Locality { get; set; }
+    public required string? Locality { get; set; }
 
-    public string? Street { get; set; }
+    public required string? Street { get; set; }
 
-    public string? HouseNumber { get; set; }
+    public required string? HouseNumber { get; set; }
 
-    public string? Postcode { get; set; }
+    public required string? Postcode { get; set; }
 
     /// <summary>A settlement or administrative area rather than a venue or address.</summary>
     public required bool IsArea { get; set; }
 
     /// <summary>OSM identity of the hit (e.g. "way" + 175761024) — the key for <c>POST /places/from-geocode</c>.</summary>
-    public string? OsmType { get; set; }
+    public required string? OsmType { get; set; }
 
-    public long? OsmId { get; set; }
+    public required long? OsmId { get; set; }
+
+    /// <summary>Reverse only: the nearest verified gazetteer place within 50 m of the queried point.</summary>
+    public required Guid? PlaceId { get; set; }
+
+    public required string? PlaceName { get; set; }
 }

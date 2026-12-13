@@ -23,6 +23,7 @@ public static class GeoServiceCollectionExtensions
             .AddHttpMessageHandler<NominatimThrottleHandler>();
 
         services.AddScoped<GeocodingService>();
+        services.AddScoped<ReverseGeocodeService>();
         services.AddScoped<AddressSearchService>();
         services.TryAddSingleton<IAddressAutocomplete, NullAddressAutocomplete>();
         services.AddScoped<PlaceResolver>();

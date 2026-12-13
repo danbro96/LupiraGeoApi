@@ -1989,7 +1989,7 @@
         "tags": [
           "Geocoding"
         ],
-        "summary": "Coordinate → label + structured address (cached). precision=Area (default) shares one answer per ~100 m cell; precision=Building per ~11 m cell at building zoom.",
+        "summary": "Coordinate → label + structured address (cached). precision=Area (default) shares one answer per ~100 m cell; precision=Building per ~11 m cell at building zoom. placeId/placeName name the nearest verified gazetteer place within 50 m of the exact point (looked up per request, not cached); with no geocoder answer that place alone answers.",
         "operationId": "ReverseGeocode",
         "parameters": [
           {
@@ -3028,7 +3028,18 @@
           "latitude",
           "longitude",
           "category",
-          "isArea"
+          "countryCode",
+          "country",
+          "region",
+          "locality",
+          "street",
+          "houseNumber",
+          "postcode",
+          "isArea",
+          "osmType",
+          "osmId",
+          "placeId",
+          "placeName"
         ],
         "type": "object",
         "properties": {
@@ -3105,6 +3116,20 @@
               "integer"
             ],
             "format": "int64"
+          },
+          "placeId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Reverse only: the nearest verified gazetteer place within 50 m of the queried point.",
+            "format": "uuid"
+          },
+          "placeName": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         },
         "description": "A geocoding hit — a coordinate + display label + best-effort structured address and category."

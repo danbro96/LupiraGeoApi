@@ -17,7 +17,7 @@ namespace LupiraGeoApi.Mcp;
 /// search/lookup/reverse-geocode; writes cover the import + curation path (forward-geocode, resolve, create, save,
 /// alias, curate). LAN/WireGuard-only (see <see cref="LupiraGeoApi.Endpoints.LanOnlyExposure"/>), so no public write surface.</summary>
 [McpServerToolType]
-public sealed class GeoTools(CurrentUser user, PlaceQueryService places, GeocodingService geocoder, PlaceMergeService merges, SavedPlaceService saved, PlaceOrphanService orphans, PlaceDuplicateService duplicates, PlaceAreaSweepService areas)
+public sealed class GeoTools(CurrentUser user, PlaceQueryService places, GeocodingService geocoder, ReverseGeocodeService reverse, PlaceMergeService merges, SavedPlaceService saved, PlaceOrphanService orphans, PlaceDuplicateService duplicates, PlaceAreaSweepService areas)
 {
     [McpServerTool(Name = "search_places")]
     [Description("Search the gazetteer by text and/or proximity; returns matching places with coordinates.")]
@@ -44,10 +44,10 @@ public sealed class GeoTools(CurrentUser user, PlaceQueryService places, Geocodi
         (await places.GetAsync(id, ct)).Require();
 
     [McpServerTool(Name = "reverse_geocode")]
-    [Description("Resolve a coordinate to a coarse place label + structured address.")]
+    [Description("Resolve a coordinate to a coarse place label + structured address. placeId/placeName name the nearest verified gazetteer place within 50 m, when there is one; displayName stays the geocoder's address.")]
     public async Task<GeocodeResultDto?> ReverseGeocode(
         [Description("Latitude.")] double lat, [Description("Longitude.")] double lon, CancellationToken ct = default) =>
-        (await geocoder.ReverseAsync(lat, lon, ct: ct))?.ToDto();
+        (await reverse.ReverseAsync(lat, lon, ct: ct))?.ToDto();
 
     [McpServerTool(Name = "forward_geocode")]
     [Description("Resolve free text (address/place) to candidate coordinates + structured address. Does NOT persist a place. Returns an empty list on both a genuine no-hit and a transient geocoder outage; retry an empty result before treating it as 'not found'.")]

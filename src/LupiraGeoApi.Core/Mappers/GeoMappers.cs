@@ -66,5 +66,7 @@ public static class GeoMappers
         IsArea = h.IsArea,
         OsmType = h.OsmType,
         OsmId = h.OsmId,
+        PlaceId = h.PlaceId,
+        PlaceName = h.PlaceName,
     };
 }

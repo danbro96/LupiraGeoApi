@@ -12,6 +12,7 @@ Docs: `docs/` (architecture, event-sourcing).
 - Nominatim is the canonical resolver; Photon (`Photon__BaseUrl`, empty = off) is address autocomplete only, behind `IAddressAutocomplete`. Vendor names stay in the adapter.
 - `intent=Typeahead` never reaches the public Nominatim fallback and is never cached. `intent=Search` asks Nominatim (cached), then Photon when Nominatim has nothing.
 - Query enums bind case-sensitively by name: `intent=Typeahead`, `precision=Building`.
+- Readers reverse via `ReverseGeocodeService` (verified place within 50 m of the raw point, per request, never cached). `PlaceCaptureService` stays on `GeocodingService.ReverseAsync`, or a pin takes its neighbour's name.
 - `from-geocode` without a frozen query hit: `/lookup` regional → public → the client's hit fields as an approximate place. Default names come from address components, never the typed query.
 - `RegeocodeAsync` geocodes `FormattedAddress` verbatim (`CanonicalName` only when blank). A venue-prefixed address misses; heal with a street-only `FormattedAddress`, then `regeocode_place`, which also builds containment.
 - A numbered address geocoded only to its street (or another number) is an approximate fix: coordinates and containment, no OSM id, no `FormattedAddress`. Dedupe never joins different house numbers (`HouseNumber`).

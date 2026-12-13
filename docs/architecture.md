@@ -188,6 +188,13 @@ asked): a postcode (the structured field, else a 5-digit token in the text) must
 Nominatim importance ≥ 0.2 inside `Nominatim:RegionalCountries`, ≥ 0.5 elsewhere. Forward fetches 10 candidates so a
 passing hit below a rejected one is still found. Any failure or no configured URL returns empty/null and never blocks a resolve.
 
+Readers reverse-geocode through `ReverseGeocodeService` (`GET /geocode/reverse`, MCP `reverse_geocode`): the frozen
+answer plus `placeId`/`placeName` of the nearest verified, live, non-`Area` place within 50 m of the raw (unquantized)
+point. That lookup runs per request on the GiST index and is never frozen, so verifying, renaming or moving a place
+applies at once. `displayName` stays the geocoder's address. With no geocoder answer the place alone answers
+(`displayName` = its `FormattedAddress`, else its name; `locality` from its containment). Pin naming and containment
+call `GeocodingService` directly, so a new pin never takes a neighbour's name.
+
 ## Reference-data seed
 
 `--seed-gazetteer` (`GazetteerImporter`) tops up the `AdminArea` tree from GeoNames: `countryInfo.txt` (countries),

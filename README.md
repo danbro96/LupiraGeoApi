@@ -15,7 +15,7 @@ MCP (LAN-only). See [docs/architecture.md](docs/architecture.md).
 - `GET /places/{id}` (follows merge redirects) · `GET /places/by-external/{scheme}/{value}` · `POST /places` · `PATCH /places/{id}`
 - `POST /places/{id}/aliases` · `DELETE /places/{id}/aliases/{aliasId}` · `POST /places/{id}/merge`
 - `POST /places/resolve` · `POST /places/resolve:batch` · `POST /places/lookup` — bulk get-by-ids (max 200, merge-follow)
-- `GET /geocode/reverse` · `GET /geocode/forward`
+- `GET /geocode/reverse` — address plus the nearest verified place within 50 m (`placeId`/`placeName`) · `GET /geocode/forward`
 - `GET /admin-areas` · `GET /admin-areas/{id}`
 - `GET|POST|PATCH|DELETE /me/places` — saved places
 - `GET /basemap/style.json?theme=light|dark` + `GET /basemap/{path}` — self-hosted MapLibre basemap (Protomaps `.pmtiles` with HTTP Range, glyphs, sprites) from `Basemap:AssetsPath`; authed, outside OpenAPI
@@ -34,7 +34,8 @@ dotnet test LupiraGeoApi.slnx                # unit tests (no I/O)
 dotnet test tests/LupiraGeoApi.IntegrationTests   # integration (Testcontainers PostGIS)
 ```
 
-Geocoding is optional: set `Nominatim__BaseUrl` to enable it (unset → resolver provisions user places, no external call).
+Geocoding is optional: set `Nominatim__BaseUrl` to enable it (unset → resolver provisions user places and reverse answers
+only from verified places, no external call).
 `Nominatim__FallbackBaseUrl` adds a public fallback for out-of-coverage queries — throttled to ≤1 req/s, frozen into the
 cache after one call; set `Nominatim__UserAgent` to identify your deployment per the public usage policy.
 `Nominatim__RegionalCountries` (CSV of ISO codes) names the extract's coverage: a bare one-word query needs a notable hit,
